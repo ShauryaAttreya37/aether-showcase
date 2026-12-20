@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aether Smart Badge · Shaurya Attreya</title>
-<meta name="description" content="A wearable PM2.5 dose badge, phone app and Delhi air-quality forecast. Designed and built by Shaurya Attreya.">
+<meta name="description" content="A wearable PM2.5 dose badge, phone app and live air-quality forecast for any location. Designed and built by Shaurya Attreya.">
 <meta name="author" content="Shaurya Attreya">
 <link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
 <link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
@@ -73,18 +73,18 @@
 
 <header>
   <h1>Aether Smart Badge</h1>
-  <p class="lede">A clip-on badge that measures the PM2.5 an outdoor worker breathes, buzzes before exposure gets dangerous, and adds up the dose over a shift. A phone app reads it over Bluetooth and shows a 72-hour pollution forecast for Delhi.</p>
+  <p class="lede">A clip-on badge that measures the PM2.5 an outdoor worker breathes, buzzes before exposure gets dangerous, and adds up the dose over a shift. A phone app reads it over Bluetooth and shows a live 72-hour pollution forecast for wherever the wearer is.</p>
   <p class="credit">Designed and built by Shaurya Attreya</p>
   <p class="links">
     <a href="https://github.com/ShauryaAttreya37/aether-smart-badge">Source code</a> ·
     <a href="https://github.com/ShauryaAttreya37">GitHub</a> ·
-    <a href="https://shaurya-attreya-portfolio.vercel.app">Portfolio</a>
+    <a href="https://www.shauryaattreya.com">Portfolio</a>
   </p>
   <dl class="facts">
     <dt>My role</dt><dd>Solo build: firmware, PCB, enclosure, phone app, API server, forecast model</dd>
     <dt>Built for</dt><dd>vivo Ignite 2026, a national student innovation competition in India</dd>
-    <dt>When</dt><dd>July to September 2026</dd>
-    <dt>Stack</dt><dd>C++ on ESP32-C3 (PlatformIO) · JavaScript PWA with Web Bluetooth · Python, FastAPI · PyTorch, scikit-learn, ONNX · KiCad, CadQuery, FreeCAD</dd>
+    <dt>When</dt><dd>July to December 2026</dd>
+    <dt>Stack</dt><dd>C++ on ESP32-C3 (PlatformIO) · JavaScript PWA with Web Bluetooth · Python, FastAPI on Cloud Run · PyTorch, scikit-learn, XGBoost, ONNX · KiCad, CadQuery, FreeCAD</dd>
     <dt>Parts cost</dt><dd>₹4,433 for the core build</dd>
   </dl>
 </header>
@@ -94,6 +94,7 @@
   <a href="#badge">Badge</a>
   <a href="#app">App</a>
   <a href="#forecast">Forecast</a>
+  <a href="#anywhere">Anywhere</a>
   <a href="#hardware">Hardware</a>
   <a href="#limits">Limits</a>
 </nav>
@@ -113,7 +114,7 @@
 <p>The badge has its own alert thresholds so it still works with no phone nearby. When the phone is connected it can escalate the alert using dose and forecast, but it can never lower one.</p>
 
 <div class="code">
-  <div class="code-head"><code>firmware/src/main.cpp</code><a href="https://github.com/ShauryaAttreya37/aether-smart-badge/blob/main/firmware/src/main.cpp#L207-L224">lines 207–224 on GitHub</a></div>
+  <div class="code-head"><code>firmware/src/main.cpp</code><a href="https://github.com/ShauryaAttreya37/aether-smart-badge/blob/main/firmware/src/main.cpp#L214-L231">lines 214–231 on GitHub</a></div>
   <pre><code class="language-cpp">
 // HW.11 — the badge decides for itself when no phone is paired, and the app&#x27;s
 // richer decision (which knows dose and forecast) overrides it while fresh.
@@ -137,7 +138,7 @@ AlertTier decideAlert() {
 <p>Bring-up had real hardware faults. One was an I²C sensor that latched the bus low mid-byte. A CPU reset doesn't clear that, because the sensor never loses power, so the firmware clocks the stuck byte out by hand at boot:</p>
 
 <div class="code">
-  <div class="code-head"><code>firmware/src/main.cpp</code><a href="https://github.com/ShauryaAttreya37/aether-smart-badge/blob/main/firmware/src/main.cpp#L59-L102">lines 59–102 on GitHub</a></div>
+  <div class="code-head"><code>firmware/src/main.cpp</code><a href="https://github.com/ShauryaAttreya37/aether-smart-badge/blob/main/firmware/src/main.cpp#L62-L105">lines 62–105 on GitHub</a></div>
   <pre><code class="language-cpp">// An I2C slave interrupted mid-byte keeps holding SDA low and the bus stays
 // dead. A CPU reset does not fix it -- the sensor never loses power, so the
 // latch survives resets, reflashes and the USB download handshake. Only a
@@ -185,7 +186,7 @@ static void recoverI2cBus() {
 </div>
 
 <h2 id="app">The phone app</h2>
-<p>An installable web app with no framework and no build step at serve time. It connects to the badge with Web Bluetooth, integrates dose, decides alerts per job role (traffic police, delivery rider, construction), and shows which hours of the shift need a mask. Dose and location history stay on the phone. 142 tests cover the logic, colour contrast and render performance.</p>
+<p>An installable web app with no framework and no build step at serve time. It connects to the badge with Web Bluetooth, integrates dose, decides alerts per job role (traffic police, delivery rider, construction), and shows which hours of the shift need a mask. Dose and location history stay on the phone. It opens on the forecast for your area, from a location rounded to about 11 km or a city you pick, so it is useful before a badge is paired. On Android it installs as an app from the same code. 155 tests cover the logic, colour contrast and render performance.</p>
 <p>The dose integrator uses the trapezoid rule between readings. A sensor fault breaks continuity, so the next good reading cannot integrate across a gap with no data:</p>
 
 <div class="code">
@@ -367,8 +368,26 @@ static void recoverI2cBus() {
   <figcaption>Back shell and bezel, rendered from the exported print meshes.</figcaption>
 </figure>
 
+<h2 id="anywhere">Forecasting anywhere</h2>
+<p>The Delhi model only knows one 140 km box. To work wherever a worker is, a second model corrects the global CAMS forecast at a single point. It sees only inputs that mean the same thing in any city: CAMS itself, the weather at the target hour, the sun's hour and a season mirrored across the equator, and, when a badge is paired, its last 24 hours of readings.</p>
+<p>I trained it with XGBoost on an NVIDIA L4: 26 cities, 71 reference stations, about 4.7 million rows. Every number below comes from a city the model never saw during training.</p>
+
+<div class="table-wrap">
+<table id="pointcast-table">
+  <thead><tr><th>Horizon</th><th>Global forecast (CAMS)</th><th>Persistence</th><th>With the badge</th></tr></thead>
+  <tbody>
+    <tr><td>+1 h</td><td>18.2</td><td><strong>5.0</strong></td><td>6.5</td></tr>
+    <tr><td>+6 h</td><td>18.3</td><td>11.9</td><td><strong>10.0</strong></td></tr>
+    <tr><td>+24 h</td><td>18.4</td><td>11.9</td><td><strong>10.8</strong></td></tr>
+    <tr><td>+72 h</td><td>18.4</td><td>14.8</td><td><strong>11.8</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">MAE in µg/m³, city-held-out. The correct air-quality band goes from 62% of hours with CAMS alone to 76%. In Delhi the +24 h error drops from 44.9 to 29.0. It is weak on extreme spikes: in the 2026 Diwali and stubble-burning window it scores 70 against 55 for persistence.</p>
+<p>One result I did not ship. A version that needs only coordinates lowered the average error, but made 9 of 26 unseen cities worse, Patna from 28 to 50 µg/m³. A worker app cannot risk doubling the error somewhere new, so without a badge the app shows CAMS uncorrected and says so.</p>
+
 <h2 id="limits">Limits</h2>
-<p>The PM2.5 sensor is not calibrated against a reference monitor yet. Optical sensors read high in humid air, which is Delhi in winter, so dose works for comparing shifts and places but not as an absolute number. The forecast in the demo is a replay of October 2025, labelled as such in the app, not a live feed. Calibrating against a CPCB station is the next step.</p>
+<p>The PM2.5 sensor is not calibrated against a reference monitor yet. Optical sensors read high in humid air, which is Delhi in winter, so dose works for comparing shifts and places but not as an absolute number. The Delhi field demo on this page is a replay of October 2025, labelled as such; the app's live forecast is the point model above. No badge has run a full shift on a worker yet. Calibrating against a CPCB station is the next step.</p>
 <p>The dose budget is a heuristic, not an exposure limit, and its exertion factor needs rework. A higher factor currently raises a job's budget, although harder breathing should lower it, and dose is not yet weighted by breathing rate.</p>
 
 <footer>
